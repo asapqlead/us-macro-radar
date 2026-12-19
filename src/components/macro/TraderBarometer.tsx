@@ -86,10 +86,10 @@ export function TraderBarometer({
         {/* 3 Driver Cards */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
           {/* Driver 1: Real Yields */}
-          <div
+          <button
             onClick={() => onSelectSeries("REAL_YIELD_10Y")}
-            role="button"
-            tabIndex={0}
+            type="button"
+            aria-pressed={selectedSeriesId === "REAL_YIELD_10Y"}
             className={cn(
               "rounded-xl border p-3.5 space-y-2 cursor-pointer transition-all duration-150 text-left",
               selectedSeriesId === "REAL_YIELD_10Y"
@@ -97,26 +97,26 @@ export function TraderBarometer({
                 : "border-zinc-200 bg-white hover:border-zinc-300 dark:border-zinc-800/80 dark:bg-zinc-900/50 dark:hover:border-zinc-700 shadow-xs"
             )}
           >
-            <div className="flex items-center justify-between text-xs">
+            <span className="flex items-center justify-between text-xs">
               <span className="text-zinc-500 dark:text-zinc-400 font-medium">10Y Real Yield</span>
               <span className="font-mono font-bold text-amber-600 dark:text-amber-400">
                 {realYieldValue !== null ? `${realYieldValue.toFixed(2)}%` : "N/A"}
               </span>
-            </div>
-            <div className="text-xs font-semibold text-zinc-800 dark:text-zinc-200 flex items-center justify-between">
+            </span>
+            <span className="text-xs font-semibold text-zinc-800 dark:text-zinc-200 flex items-center justify-between">
               <span>{drivers.realYields.label}</span>
               <ArrowRight className="h-3 w-3 text-zinc-400 dark:text-zinc-500" />
-            </div>
-            <p className="text-[11px] text-zinc-600 dark:text-zinc-400 leading-relaxed">
+            </span>
+            <span className="block text-[11px] text-zinc-600 dark:text-zinc-400 leading-relaxed">
               {drivers.realYields.detail}
-            </p>
-          </div>
+            </span>
+          </button>
 
           {/* Driver 2: US Dollar */}
-          <div
+          <button
             onClick={() => onSelectSeries("DTWEXBGS")}
-            role="button"
-            tabIndex={0}
+            type="button"
+            aria-pressed={selectedSeriesId === "DTWEXBGS"}
             className={cn(
               "rounded-xl border p-3.5 space-y-2 cursor-pointer transition-all duration-150 text-left",
               selectedSeriesId === "DTWEXBGS"
@@ -124,26 +124,26 @@ export function TraderBarometer({
                 : "border-zinc-200 bg-white hover:border-zinc-300 dark:border-zinc-800/80 dark:bg-zinc-900/50 dark:hover:border-zinc-700 shadow-xs"
             )}
           >
-            <div className="flex items-center justify-between text-xs">
+            <span className="flex items-center justify-between text-xs">
               <span className="text-zinc-500 dark:text-zinc-400 font-medium">Trade-Weighted USD</span>
               <span className="font-mono font-bold text-blue-600 dark:text-blue-400">
                 {dollarValue !== null ? dollarValue.toFixed(1) : "N/A"}
               </span>
-            </div>
-            <div className="text-xs font-semibold text-zinc-800 dark:text-zinc-200 flex items-center justify-between">
+            </span>
+            <span className="text-xs font-semibold text-zinc-800 dark:text-zinc-200 flex items-center justify-between">
               <span>{drivers.dollar.label}</span>
               <ArrowRight className="h-3 w-3 text-zinc-400 dark:text-zinc-500" />
-            </div>
-            <p className="text-[11px] text-zinc-600 dark:text-zinc-400 leading-relaxed">
+            </span>
+            <span className="block text-[11px] text-zinc-600 dark:text-zinc-400 leading-relaxed">
               {drivers.dollar.detail}
-            </p>
-          </div>
+            </span>
+          </button>
 
           {/* Driver 3: Risk Hedge & Breakevens */}
-          <div
+          <button
             onClick={() => onSelectSeries("T5YIE")}
-            role="button"
-            tabIndex={0}
+            type="button"
+            aria-pressed={selectedSeriesId === "T5YIE"}
             className={cn(
               "rounded-xl border p-3.5 space-y-2 cursor-pointer transition-all duration-150 text-left",
               selectedSeriesId === "T5YIE"
@@ -151,22 +151,22 @@ export function TraderBarometer({
                 : "border-zinc-200 bg-white hover:border-zinc-300 dark:border-zinc-800/80 dark:bg-zinc-900/50 dark:hover:border-zinc-700 shadow-xs"
             )}
           >
-            <div className="flex items-center justify-between text-xs">
+            <span className="flex items-center justify-between text-xs">
               <span className="text-zinc-500 dark:text-zinc-400 font-medium">5Y Breakeven Inflation</span>
               <span className="font-mono font-bold text-purple-600 dark:text-purple-400">
                 {commoditiesBarometer.breakevenValue !== null
                   ? `${commoditiesBarometer.breakevenValue.toFixed(2)}%`
                   : "N/A"}
               </span>
-            </div>
-            <div className="text-xs font-semibold text-zinc-800 dark:text-zinc-200 flex items-center justify-between">
+            </span>
+            <span className="text-xs font-semibold text-zinc-800 dark:text-zinc-200 flex items-center justify-between">
               <span>{drivers.riskHedge.label}</span>
               <ArrowRight className="h-3 w-3 text-zinc-400 dark:text-zinc-500" />
-            </div>
-            <p className="text-[11px] text-zinc-600 dark:text-zinc-400 leading-relaxed">
+            </span>
+            <span className="block text-[11px] text-zinc-600 dark:text-zinc-400 leading-relaxed">
               {drivers.riskHedge.detail}
-            </p>
-          </div>
+            </span>
+          </button>
         </div>
 
         {/* Bottom Takeaway */}
@@ -235,10 +235,10 @@ export function TraderBarometer({
       {/* 3 Driver Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
         {/* Driver 1: Chicago Fed NFCI */}
-        <div
+        <button
           onClick={() => onSelectSeries("NFCI")}
-          role="button"
-          tabIndex={0}
+          type="button"
+          aria-pressed={selectedSeriesId === "NFCI"}
           className={cn(
             "rounded-xl border p-3.5 space-y-2 cursor-pointer transition-all duration-150 text-left",
             selectedSeriesId === "NFCI"
@@ -246,26 +246,26 @@ export function TraderBarometer({
               : "border-zinc-200 bg-white hover:border-zinc-300 dark:border-zinc-800/80 dark:bg-zinc-900/50 dark:hover:border-zinc-700 shadow-xs"
           )}
         >
-          <div className="flex items-center justify-between text-xs">
+          <span className="flex items-center justify-between text-xs">
             <span className="text-zinc-500 dark:text-zinc-400 font-medium">Financial Conditions (NFCI)</span>
             <span className="font-mono font-bold text-blue-600 dark:text-blue-400">
               {nfciValue !== null ? nfciValue.toFixed(2) : "N/A"}
             </span>
-          </div>
-          <div className="text-xs font-semibold text-zinc-800 dark:text-zinc-200 flex items-center justify-between">
+          </span>
+          <span className="text-xs font-semibold text-zinc-800 dark:text-zinc-200 flex items-center justify-between">
             <span>{drivers.liquidity.label}</span>
             <ArrowRight className="h-3 w-3 text-zinc-400 dark:text-zinc-500" />
-          </div>
-          <p className="text-[11px] text-zinc-600 dark:text-zinc-400 leading-relaxed">
+          </span>
+          <span className="block text-[11px] text-zinc-600 dark:text-zinc-400 leading-relaxed">
             {drivers.liquidity.detail}
-          </p>
-        </div>
+          </span>
+        </button>
 
         {/* Driver 2: High Yield Spread */}
-        <div
+        <button
           onClick={() => onSelectSeries("BAMLH0A0HYM2")}
-          role="button"
-          tabIndex={0}
+          type="button"
+          aria-pressed={selectedSeriesId === "BAMLH0A0HYM2"}
           className={cn(
             "rounded-xl border p-3.5 space-y-2 cursor-pointer transition-all duration-150 text-left",
             selectedSeriesId === "BAMLH0A0HYM2"
@@ -273,26 +273,26 @@ export function TraderBarometer({
               : "border-zinc-200 bg-white hover:border-zinc-300 dark:border-zinc-800/80 dark:bg-zinc-900/50 dark:hover:border-zinc-700 shadow-xs"
           )}
         >
-          <div className="flex items-center justify-between text-xs">
+          <span className="flex items-center justify-between text-xs">
             <span className="text-zinc-500 dark:text-zinc-400 font-medium">High Yield Credit Spread</span>
             <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
               {hyOasValue !== null ? `${hyOasValue.toFixed(2)}%` : "N/A"}
             </span>
-          </div>
-          <div className="text-xs font-semibold text-zinc-800 dark:text-zinc-200 flex items-center justify-between">
+          </span>
+          <span className="text-xs font-semibold text-zinc-800 dark:text-zinc-200 flex items-center justify-between">
             <span>{drivers.credit.label}</span>
             <ArrowRight className="h-3 w-3 text-zinc-400 dark:text-zinc-500" />
-          </div>
-          <p className="text-[11px] text-zinc-600 dark:text-zinc-400 leading-relaxed">
+          </span>
+          <span className="block text-[11px] text-zinc-600 dark:text-zinc-400 leading-relaxed">
             {drivers.credit.detail}
-          </p>
-        </div>
+          </span>
+        </button>
 
         {/* Driver 3: Volatility (VIX) */}
-        <div
+        <button
           onClick={() => onSelectSeries("VIXCLS")}
-          role="button"
-          tabIndex={0}
+          type="button"
+          aria-pressed={selectedSeriesId === "VIXCLS"}
           className={cn(
             "rounded-xl border p-3.5 space-y-2 cursor-pointer transition-all duration-150 text-left",
             selectedSeriesId === "VIXCLS"
@@ -300,20 +300,20 @@ export function TraderBarometer({
               : "border-zinc-200 bg-white hover:border-zinc-300 dark:border-zinc-800/80 dark:bg-zinc-900/50 dark:hover:border-zinc-700 shadow-xs"
           )}
         >
-          <div className="flex items-center justify-between text-xs">
+          <span className="flex items-center justify-between text-xs">
             <span className="text-zinc-500 dark:text-zinc-400 font-medium">Equity Volatility (VIX)</span>
             <span className="font-mono font-bold text-sky-600 dark:text-sky-400">
               {vixValue !== null ? vixValue.toFixed(1) : "N/A"}
             </span>
-          </div>
-          <div className="text-xs font-semibold text-zinc-800 dark:text-zinc-200 flex items-center justify-between">
+          </span>
+          <span className="text-xs font-semibold text-zinc-800 dark:text-zinc-200 flex items-center justify-between">
             <span>{drivers.volatility.label}</span>
             <ArrowRight className="h-3 w-3 text-zinc-400 dark:text-zinc-500" />
-          </div>
-          <p className="text-[11px] text-zinc-600 dark:text-zinc-400 leading-relaxed">
+          </span>
+          <span className="block text-[11px] text-zinc-600 dark:text-zinc-400 leading-relaxed">
             {drivers.volatility.detail}
-          </p>
-        </div>
+          </span>
+        </button>
       </div>
 
       {/* Bottom Takeaway */}

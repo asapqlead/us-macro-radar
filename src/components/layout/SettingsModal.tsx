@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React from "react";
+import { ModalDialog } from "./ModalDialog";
 import {
   X,
   Sun,
@@ -10,7 +11,7 @@ import {
   Database,
   Keyboard,
   ShieldCheck,
-  Compass,
+  Radar,
 } from "lucide-react";
 import { useTheme } from "@/components/providers/ThemeProvider";
 import { cn } from "@/lib/utils";
@@ -23,48 +24,14 @@ interface SettingsModalProps {
 export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
   const { theme, setTheme } = useTheme();
 
-  // Escape key closes modal
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, onClose]);
-
-  // Lock body scroll when open
-  useEffect(() => {
-    if (isOpen) {
-      document.body.style.overflow = "hidden";
-    } else {
-      document.body.style.overflow = "";
-    }
-    return () => {
-      document.body.style.overflow = "";
-    };
-  }, [isOpen]);
-
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 select-none animate-in fade-in duration-150">
-      {/* Backdrop */}
-      <div
-        className="fixed inset-0 bg-black/60 backdrop-blur-xs transition-opacity duration-200 ease-out"
-        onClick={onClose}
-        aria-hidden="true"
-      />
-
-      {/* Modal Dialog Window */}
-      <div
-        role="dialog"
-        aria-modal="true"
+    <ModalDialog
+        onDismiss={onClose}
         aria-labelledby="settings-dialog-title"
         className={cn(
-          "relative w-full max-w-lg rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xl dark:border-zinc-800 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100",
+          "m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-y-auto backdrop:bg-black/60 backdrop:backdrop-blur-xs rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xl dark:border-zinc-800 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100",
           "transform transition-[transform,opacity] duration-200 ease-out scale-100 opacity-100"
         )}
       >
@@ -72,7 +39,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
         <div className="flex items-center justify-between pb-4 border-b border-zinc-200 dark:border-zinc-800">
           <div className="flex items-center gap-2.5">
             <div className="h-8 w-8 rounded-lg bg-blue-500/10 border border-blue-500/20 text-blue-600 dark:text-blue-400 flex items-center justify-center">
-              <Compass className="h-4 w-4" />
+              <Radar className="h-4 w-4" />
             </div>
             <div>
               <h2
@@ -107,6 +74,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
               <button
                 type="button"
                 onClick={() => setTheme("light")}
+                aria-pressed={theme === "light"}
                 className={cn(
                   "flex flex-col items-center gap-2 p-3 rounded-xl border text-xs font-medium transition-[background-color,border-color,transform] duration-150 ease-out active:scale-[0.98]",
                   theme === "light"
@@ -121,6 +89,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
               <button
                 type="button"
                 onClick={() => setTheme("dark")}
+                aria-pressed={theme === "dark"}
                 className={cn(
                   "flex flex-col items-center gap-2 p-3 rounded-xl border text-xs font-medium transition-[background-color,border-color,transform] duration-150 ease-out active:scale-[0.98]",
                   theme === "dark"
@@ -135,6 +104,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
               <button
                 type="button"
                 onClick={() => setTheme("system")}
+                aria-pressed={theme === "system"}
                 className={cn(
                   "flex flex-col items-center gap-2 p-3 rounded-xl border text-xs font-medium transition-[background-color,border-color,transform] duration-150 ease-out active:scale-[0.98]",
                   theme === "system"
@@ -183,14 +153,11 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                     Federal Reserve Economic Data (FRED)
                   </p>
                   <p className="text-zinc-500 dark:text-zinc-400 text-[11px]">
-                    St. Louis Fed API live feed with in-memory caching
+                    Indicator pages show the source of the displayed data.
                   </p>
                 </div>
               </div>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-medium text-emerald-600 dark:text-emerald-400 ring-1 ring-inset ring-emerald-500/20">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                Connected
-              </span>
+
             </div>
           </div>
 
@@ -227,7 +194,6 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
             Done
           </button>
         </div>
-      </div>
-    </div>
+    </ModalDialog>
   );
 }

@@ -70,6 +70,7 @@ export function SidebarProvider({ children }: { children: React.ReactNode }) {
   // Global keyboard shortcut: Ctrl+B or Cmd+B to toggle sidebar
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (isSettingsOpen || isMobileOpen || window.innerWidth < 768) return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "b") {
         e.preventDefault();
         toggleSidebar();
@@ -78,7 +79,7 @@ export function SidebarProvider({ children }: { children: React.ReactNode }) {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [toggleSidebar]);
+  }, [toggleSidebar, isSettingsOpen, isMobileOpen]);
 
   return (
     <SidebarContext.Provider

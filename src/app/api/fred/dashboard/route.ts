@@ -52,6 +52,13 @@ export async function GET() {
       }
     }
 
+    if (Object.keys(metricsMap).length === 0) {
+      return NextResponse.json<ApiResponse<null>>(
+        { success: false, error: "No indicator data is available." },
+        { status: 503 }
+      );
+    }
+
     // Determine panel summaries
     const panels: Record<MacroCategory, PanelData> = {} as Record<
       MacroCategory,

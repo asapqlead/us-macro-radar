@@ -5,7 +5,8 @@ import { ApiResponse, WeeklyBrief } from "@/types/macro";
 
 export async function GET() {
   try {
-    const calendarEvents = generateCalendarEvents();
+    const now = new Date();
+    const calendarEvents = generateCalendarEvents(now);
 
     const regime = {
       type: "goldilocks" as const,
@@ -14,7 +15,7 @@ export async function GET() {
         "Resilient growth paired with ongoing disinflation creates a supportive environment for equities and corporate debt.",
     };
 
-    const brief = generateWeeklyBrief(regime, calendarEvents);
+    const brief = generateWeeklyBrief(regime, calendarEvents, now);
 
     return NextResponse.json<ApiResponse<WeeklyBrief>>(
       {
@@ -22,6 +23,7 @@ export async function GET() {
         data: brief,
         metadata: {
           timestamp: brief.lastUpdated,
+          isMock: true,
         },
       },
       {

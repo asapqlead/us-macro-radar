@@ -1,9 +1,10 @@
 import { CalendarEvent } from "@/types/macro";
-import { addDays, format, startOfWeek } from "date-fns";
+import { addDays, format } from "date-fns";
 
-export function generateCalendarEvents(): CalendarEvent[] {
-  const today = new Date();
-  const currentWeekStart = startOfWeek(today, { weekStartsOn: 1 }); // Monday
+import { releaseWeekStart } from "./release-schedule";
+
+export function generateCalendarEvents(today = new Date()): CalendarEvent[] {
+  const currentWeekStart = releaseWeekStart(today);
 
   const getReleaseDate = (offsetDays: number) => {
     return format(addDays(currentWeekStart, offsetDays), "yyyy-MM-dd");

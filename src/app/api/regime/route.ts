@@ -43,6 +43,13 @@ export async function GET() {
       }
     }
 
+    if (Object.keys(metricsMap).length === 0) {
+      return NextResponse.json<ApiResponse<null>>(
+        { success: false, error: "No indicator data is available." },
+        { status: 503 }
+      );
+    }
+
     const scores = calculateRegimeScores(metricsMap);
     const regime = classifyRegime(scores, metricsMap);
 

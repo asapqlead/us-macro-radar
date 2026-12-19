@@ -119,3 +119,8 @@ desktop.ini
 /temp/
 /drafts/
 *~
+
+# ----------------------------------------------------------------
+# 10. Implementattion Plans & Documentation Drafts
+# ----------------------------------------------------------------
+UX_IMPLEMENTATION_PLAN.md

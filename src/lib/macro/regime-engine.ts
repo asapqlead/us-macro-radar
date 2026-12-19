@@ -475,6 +475,19 @@ export function classifyRegime(
     });
   }
 
+  const spread = metricsMap["T10Y2Y"]?.latestValue;
+  if (!contradictoryIndicators.length && spread != null) {
+    contradictoryIndicators.push({
+      name: "10-year minus 2-year Treasury yield",
+      seriesId: "T10Y2Y",
+      latestValue: `${spread.toFixed(2)}%`,
+      signal: "contradictory",
+      detail: spread < 0
+        ? "Short-term yields exceed long-term yields. Watch for weaker growth."
+        : "Watch for a narrowing gap between long-term and short-term yields.",
+    });
+  }
+
   return {
     regime,
     title: currentConfig.title,
@@ -486,18 +499,7 @@ export function classifyRegime(
     marketAssessment: currentConfig.marketAssessment,
     whatChanged: currentConfig.whatChanged,
     supportingIndicators: supportingIndicators.slice(0, 4),
-    contradictoryIndicators:
-      contradictoryIndicators.length > 0
-        ? contradictoryIndicators.slice(0, 3)
-        : [
-            {
-              name: "10Y - 2Y Spread",
-              seriesId: "T10Y2Y",
-              latestValue: `${(metricsMap["T10Y2Y"]?.latestValue ?? 0.25).toFixed(2)}%`,
-              signal: "contradictory",
-              detail: "Yield curve steepening out of prior inversion warrants vigilant monitoring.",
-            },
-          ],
+    contradictoryIndicators: contradictoryIndicators.slice(0, 3),
     assetImplications: currentConfig.assetImplications,
     checklist: currentConfig.checklist,
     lastUpdated: new Date().toISOString(),

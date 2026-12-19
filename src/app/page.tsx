@@ -1,539 +1,310 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
-import useSWR from "swr";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import {
-  Activity,
-  AlertTriangle,
-  ArrowRight,
-  Bookmark,
-  Calendar,
-  ChevronRight,
-  Coins,
-  Compass,
-  Gauge,
-  Layers,
-  Pin,
-  RefreshCw,
-  Sparkles,
-  TrendingDown,
-  TrendingUp,
-} from "lucide-react";
+import { ArrowRight, CalendarDays, ChartNoAxesColumn, ChevronDown, Clock3, FileText, Pin, Plus, Radio, SlidersHorizontal } from "lucide-react";
+import { RegimeParticles } from "@/components/macro/RegimeParticles";
+import { CategorySummary } from "@/components/macro/CategorySummary";
+import { ModalDialog } from "@/components/layout/ModalDialog";
 import { Header } from "@/components/layout/Header";
-import { MetricCard } from "@/components/ui/MetricCard";
-import { TimeSeriesChart } from "@/components/ui/TimeSeriesChart";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { MetricCard, MetricHistory, metricValue } from "@/components/ui/MetricCard";
+import { useReport } from "@/components/ui/useReport";
 import { TraderBarometer } from "@/components/macro/TraderBarometer";
-import {
-  ApiResponse,
-  CalendarResponse,
-  DashboardResponse,
-  MacroCategory,
-  MetricSummary,
-} from "@/types/macro";
+import { CATEGORY_PANEL_CONFIG, FRED_SERIES_REGISTRY } from "@/config/fred-series";
+import type { CalendarResponse, DashboardResponse, MacroCategory, MetricSummary } from "@/types/macro";
 import {
   calculateCommoditiesBarometer,
   calculateEquitiesBarometer,
   calculateRealYield,
   createRealYieldMetricSummary,
   getSeriesForLens,
-  TraderLens,
+  type TraderLens,
 } from "@/lib/macro/trader-signals";
-import { cn, formatCalendarEventDateTime } from "@/lib/utils";
+import { nextMajorRelease } from "@/lib/macro/release-schedule";
+import { formatCalendarEventDateTime, formatSpecificDate } from "@/lib/utils";
 
-const fetcher = (url: string) =>
-  fetch(url).then((res) => {
-    if (!res.ok) throw new Error(`HTTP error ${res.status}`);
-    return res.json();
-  });
+const PIN_KEY = "macro_radar_pinned_series";
+const suggestions = ["REAL_YIELD_10Y", "DGS10", "DTWEXBGS", "BAMLH0A0HYM2", "VIXCLS", "T10Y2Y"];
+const categories = Object.keys(CATEGORY_PANEL_CONFIG) as MacroCategory[];
+const growth = { Accelerating: "picking up", Slowing: "slowing", Trend: "near its usual pace" };
+const inflation = { Rising: "rising", Falling: "falling", Sticky: "proving persistent" };
+const grid = "grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3";
 
-const DEFAULT_PINNED_SERIES = [
-  "REAL_YIELD_10Y",
-  "DGS10",
-  "DTWEXBGS",
-  "BAMLH0A0HYM2",
-  "VIXCLS",
-  "T10Y2Y",
-];
+function NextRelease({ calendar }: { calendar: CalendarResponse }) {
+  const [now, setNow] = useState(() => Date.now());
+  const release = nextMajorRelease(calendar.events, now);
+  const instant = release?.instant;
 
-export default function DashboardPage() {
-  const { data, isLoading, isValidating, mutate } = useSWR<
-    ApiResponse<DashboardResponse>
-  >("/api/fred/dashboard", fetcher, {
-    revalidateOnFocus: false,
-    dedupingInterval: 60000,
-  });
-
-  const { data: calendarData } = useSWR<ApiResponse<CalendarResponse>>(
-    "/api/calendar",
-    fetcher,
-    { revalidateOnFocus: false, dedupingInterval: 120000 }
-  );
-
-  const [selectedSeriesId, setSelectedSeriesId] = useState<string>("REAL_YIELD_10Y");
-  const [traderLens, setTraderLens] = useState<TraderLens>("all");
-  const [pinnedSeries, setPinnedSeries] = useState<string[]>(DEFAULT_PINNED_SERIES);
-  const [isClient, setIsClient] = useState(false);
-
-  // Restore pinned cards from localStorage
   useEffect(() => {
-    setIsClient(true);
-    try {
-      const saved = localStorage.getItem("macro_radar_pinned_series");
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          setPinnedSeries(parsed);
-        }
-      }
-    } catch {
-      // Fallback to default
-    }
+    if (instant === undefined) return;
+    const update = () => setNow(Date.now());
+    const timer = window.setTimeout(update, Math.max(0, instant - Date.now()));
+    window.addEventListener("focus", update);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("focus", update);
+    };
+  }, [instant]);
+
+  if (!release) return <p className="text-sm">No upcoming major releases in the sample calendar.</p>;
+  const { event } = release;
+  const dt = formatCalendarEventDateTime(event.releaseDate, event.releaseTime);
+  return (
+    <>
+      <p className="eyebrow flex items-center gap-2">
+        <CalendarDays size={16} className="text-blue-700 dark:text-blue-400" /> Sample calendar · Next release
+      </p>
+      <div className="my-4">
+        <h2 className="text-xl font-semibold leading-tight tracking-tight">{event.title}</h2>
+        <p className="mt-2 flex items-center gap-2 text-[13px] text-zinc-600 dark:text-zinc-400">
+          <Clock3 size={14} /> {dt.specificDate} · {dt.timeString}
+        </p>
+      </div>
+      <dl className="mb-4 grid grid-cols-2 gap-3 border-y border-zinc-200 py-3 text-xs text-zinc-600 dark:border-zinc-800 dark:text-zinc-400">
+        <div><dt>Expected</dt><dd className="mt-1 tabular-nums text-base font-medium text-foreground">{event.consensus}</dd></div>
+        <div><dt>Previous</dt><dd className="mt-1 tabular-nums text-base font-medium text-foreground">{event.previous}</dd></div>
+      </dl>
+      <Link href={{ pathname: "/calendar", query: { event: event.id, date: event.releaseDate } }}
+        className="action-link mt-auto inline-flex w-fit items-center gap-2 text-sm font-medium text-blue-700 dark:text-blue-400">
+        View release scenarios <ArrowRight size={15} />
+      </Link>
+    </>
+  );
+}
+
+function RegimeOverview({ regime, metrics }: {
+  regime: DashboardResponse["regime"];
+  metrics: Record<string, MetricSummary>;
+}) {
+  const signal = regime.supportingIndicators.find(item => metrics[item.seriesId]?.latestDate);
+  const observation = signal ? metrics[signal.seriesId] : Object.values(metrics).find(
+    metric => metric.latestDate && metric.latestValue !== null
+  );
+  return (
+    <>
+      <RegimeParticles />
+      <div className="regime-content relative flex flex-1 flex-col">
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="eyebrow flex items-center gap-2"><Radio size={17} />Current macro regime</span>
+          <span className="confidence"><ChartNoAxesColumn size={14} />{regime.confidenceScore}% confidence</span>
+        </div>
+        <h1 className="mb-1.5 mt-5 text-[clamp(1.8rem,2.65vw,2.625rem)] font-semibold leading-[1.1] tracking-[-0.03em]">{regime.title}</h1>
+        <p className="text-[15px]">Growth is {growth[regime.growthState]} and inflation is {inflation[regime.inflationState]}.</p>
+        {observation && (
+          <p className="mt-3 max-w-md text-[13px] leading-relaxed text-zinc-300">
+            <strong className="font-medium text-white">{signal?.name ?? observation.name} · {signal?.latestValue ?? metricValue(observation, observation.latestValue)}</strong>
+            {" "}on {formatSpecificDate(observation.latestDate)}. {signal?.detail ?? observation.interpretation}
+          </p>
+        )}
+        <div className="mt-auto flex flex-wrap gap-2.5 pt-5">
+          <Link className="regime-link action-link" href="/regime">Regime details <ArrowRight size={15} /></Link>
+          <Link className="regime-link" href="/brief"><FileText size={15} /> Weekly brief</Link>
+        </div>
+      </div>
+    </>
+  );
+}
+
+function readPins(): string[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(PIN_KEY) ?? "[]");
+    const ids = Array.isArray(saved) ? saved.filter(id => typeof id === "string" && id.length > 0) : [];
+    return [...new Set<string>(ids)];
+  } catch {
+    return [];
+  }
+}
+
+function useWatchlist() {
+  const [pins, setPins] = useState(readPins);
+  const watchlist = useRef<HTMLElement>(null);
+  const anchor = useRef<{ button: HTMLButtonElement; top: number; index: number } | null>(null);
+  const [storageError, setStorageError] = useState(false);
+
+  useEffect(() => {
+    const syncPins = (event: StorageEvent) => {
+      if (event.key === PIN_KEY || event.key === null) setPins(readPins());
+    };
+    window.addEventListener("storage", syncPins);
+    return () => window.removeEventListener("storage", syncPins);
   }, []);
 
-  const togglePin = (seriesId: string) => {
-    setPinnedSeries((prev) => {
-      const next = prev.includes(seriesId)
-        ? prev.filter((id) => id !== seriesId)
-        : [...prev, seriesId];
-      try {
-        localStorage.setItem("macro_radar_pinned_series", JSON.stringify(next));
-      } catch {}
-      return next;
-    });
-  };
-
-  const dashboard = data?.data;
-  const isMockMode = dashboard?.isMockData ?? false;
-  const regime = dashboard?.regime;
-
-  // Build metrics lookup map
-  const rawMetricsMap = useMemo(() => {
-    if (!dashboard) return {};
-    const map: Record<string, MetricSummary> = {};
-    for (const panel of Object.values(dashboard.panels)) {
-      for (const m of panel.metrics) {
-        map[m.seriesId] = m;
-      }
+  // Adding a watchlist row above a focused card can move it off screen.
+  useLayoutEffect(() => {
+    const target = anchor.current;
+    anchor.current = null;
+    if (target?.button.isConnected) {
+      window.scrollBy(0, target.button.getBoundingClientRect().top - target.top);
+    } else if (target && watchlist.current) {
+      const remaining = watchlist.current.querySelectorAll<HTMLButtonElement>("[data-watchlist-items] button:not([aria-haspopup])");
+      const next = remaining[Math.min(target.index, remaining.length - 1)];
+      (next ?? watchlist.current.querySelector("summary"))?.focus();
     }
-    return map;
-  }, [dashboard]);
+  }, [pins]);
 
-  // Derive Real Yield metric
-  const realYieldData = useMemo(() => {
-    return calculateRealYield(rawMetricsMap);
-  }, [rawMetricsMap]);
-
-  const realYieldMetric = useMemo(() => {
-    if (!realYieldData || !dashboard) return null;
-    return createRealYieldMetricSummary(realYieldData, dashboard.lastUpdated);
-  }, [realYieldData, dashboard]);
-
-  // Combined metrics map including synthetic Real Yield
-  const metricsMap = useMemo(() => {
-    const map = { ...rawMetricsMap };
-    if (realYieldMetric) {
-      map["REAL_YIELD_10Y"] = realYieldMetric;
+  function togglePin(id: string, button: HTMLButtonElement) {
+    anchor.current = { button, index: pins.indexOf(id), top: button.getBoundingClientRect().top };
+    const next = pins.includes(id) ? pins.filter(pin => pin !== id) : [...pins, id];
+    setPins(next);
+    try {
+      localStorage.setItem(PIN_KEY, JSON.stringify(next));
+      setStorageError(false);
+    } catch {
+      setStorageError(true);
     }
-    return map;
-  }, [rawMetricsMap, realYieldMetric]);
+  }
+  return { pins, togglePin, storageError, watchlist };
+}
 
-  const allMetrics: MetricSummary[] = useMemo(() => {
-    const list = Object.values(metricsMap);
-    return list;
-  }, [metricsMap]);
+export default function DashboardPage() {
+  const { report, header, feedback } = useReport<DashboardResponse>(
+    "/api/fred/dashboard", "the dashboard", { revalidateOnFocus: false, dedupingInterval: 60000 }
+  );
+  const calendar = useReport<CalendarResponse>(
+    "/api/calendar", "the release calendar", { refreshInterval: 3_600_000, dedupingInterval: 120000 }
+  );
+  const { pins, togglePin, storageError, watchlist } = useWatchlist();
+  const [lens, setLens] = useState<TraderLens>("all");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const metrics = useMemo(() => {
+    const result: Record<string, MetricSummary> = Object.create(null);
+    if (!report) return result;
+    for (const panel of Object.values(report.panels)) {
+      for (const metric of panel.metrics) result[metric.seriesId] = metric;
+    }
+    const yieldData = calculateRealYield(result);
+    if (yieldData) result.REAL_YIELD_10Y = createRealYieldMetricSummary(yieldData, report.lastUpdated);
+    return result;
+  }, [report]);
+  const hasData = Object.values(metrics).some(metric => metric.latestValue !== null);
+  const selected = selectedId ? metrics[selectedId] : undefined;
 
-  // Find currently charted metric
-  const selectedMetric =
-    metricsMap[selectedSeriesId] ||
-    (realYieldMetric ? realYieldMetric : allMetrics[0]);
-
-  // Trader Barometers
-  const commoditiesBarometer = useMemo(() => {
-    return calculateCommoditiesBarometer(metricsMap);
-  }, [metricsMap]);
-
-  const equitiesBarometer = useMemo(() => {
-    return calculateEquitiesBarometer(metricsMap);
-  }, [metricsMap]);
-
-  // Next high-impact calendar catalyst
-  const nextMajorEvent = useMemo(() => {
-    const events = calendarData?.data?.events || [];
-    return events.find((e) => e.isMajor) || events[0] || null;
-  }, [calendarData]);
-
-  const availableSeriesIds = useMemo(() => {
-    return Object.keys(metricsMap);
-  }, [metricsMap]);
-
-  const filteredSeriesIds = useMemo(() => {
-    return getSeriesForLens(traderLens, availableSeriesIds);
-  }, [traderLens, availableSeriesIds]);
-
-  const panelOrder: MacroCategory[] = [
-    "growth",
-    "inflation",
-    "labor",
-    "policy",
-    "financial_conditions",
-  ];
+  function renderCard(id: string) {
+    const metric = metrics[id];
+    if (!metric) return null;
+    return (
+      <MetricCard key={id} summary={metric} isPinned={pins.includes(id)}
+        onTogglePin={event => togglePin(id, event.currentTarget)}
+        onClick={() => setSelectedId(id)} />
+    );
+  }
 
   return (
-    <div className="min-h-screen bg-slate-50 text-zinc-900 dark:bg-black dark:text-zinc-100 flex flex-col font-sans selection:bg-blue-600 selection:text-white transition-colors">
-      <Header
-        isConfigured={!isMockMode}
-        lastUpdated={dashboard?.lastUpdated}
-        onRefresh={() => mutate()}
-        isRefreshing={isValidating}
-      />
+    <div className="min-h-screen bg-background text-foreground">
+      <Header {...header} isRefreshing={header.isRefreshing || calendar.header.isRefreshing}
+        onRefresh={() => {
+          header.onRefresh();
+          calendar.header.onRefresh();
+        }} />
+      <main className="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-6 lg:px-8">
+        <section className="grid gap-4 lg:grid-cols-[1.35fr_1fr] xl:grid-cols-[1.65fr_1fr]">
+          <div className="regime-card relative flex min-w-0 flex-col overflow-hidden rounded-2xl p-5 sm:p-6 lg:p-5 xl:p-6">
+            {feedback}
+            {report && (hasData
+              ? <RegimeOverview regime={report.regime} metrics={metrics} />
+              : <p role="status">No indicator observations are available.</p>)}
+          </div>
+          <div className="panel release-card flex min-w-0 flex-col p-5 sm:p-6 lg:p-4 xl:p-6">
+            {calendar.feedback}
+            {calendar.report && <NextRelease calendar={calendar.report} />}
+          </div>
+        </section>
 
-      <main className="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-6 space-y-8">
-        {/* ============================================================== */}
-        {/* TOP STATUS BAR: MACRO REGIME & MARKET DIRECTION */}
-        {/* ============================================================== */}
-        <section className="rounded-2xl border border-zinc-200 bg-gradient-to-br from-white via-zinc-50 to-zinc-100/80 dark:border-zinc-800 dark:bg-gradient-to-br dark:from-zinc-900/90 dark:via-zinc-950/90 dark:to-black p-5 sm:p-6 shadow-xs dark:shadow-xl backdrop-blur-md transition-colors">
-          {isLoading || !regime ? (
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <Skeleton className="h-6 w-48" />
-                <Skeleton className="h-6 w-24 rounded-full" />
+        {hasData && (
+          <section ref={watchlist} aria-label="Watchlist" className="panel watchlist">
+            <h2 className="flex items-center gap-2 text-base font-semibold tracking-tight">
+              <Pin size={17} className="text-blue-600 dark:text-blue-400" /> Watchlist
+            </h2>
+            {storageError && <p role="alert" className="text-sm">Changes are visible here, but this browser couldn’t save them.</p>}
+            {pins.length ? (
+              <div data-watchlist-items className={grid}>
+                {pins.map(id => Object.hasOwn(metrics, id) ? renderCard(id) : (
+                  <div key={id} className="rounded-xl border border-zinc-300 p-4 text-sm dark:border-zinc-800">
+                    {FRED_SERIES_REGISTRY[id]?.name ?? id} is unavailable.
+                    <button type="button" className="ml-2 underline" onClick={event => togglePin(id, event.currentTarget)}>Unpin</button>
+                  </div>
+                ))}
               </div>
-              <Skeleton className="h-10 w-3/4" />
-              <Skeleton className="h-5 w-full" />
-            </div>
-          ) : (
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-              <div className="space-y-2 flex-1">
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <span className="font-mono text-xs uppercase tracking-wider text-blue-700 bg-blue-50 border border-blue-200 dark:text-blue-400 dark:bg-blue-500/10 dark:border-blue-500/20 font-semibold px-2.5 py-1 rounded-md flex items-center gap-1.5">
-                    <Compass className="h-3.5 w-3.5" />
-                    Current Macro Regime
-                  </span>
-
-                  <span
-                    className={cn(
-                      "rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1",
-                      regime.confidenceLevel === "High"
-                        ? "bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-400 dark:ring-emerald-500/30"
-                        : regime.confidenceLevel === "Medium"
-                        ? "bg-blue-50 text-blue-700 ring-blue-200 dark:bg-blue-500/10 dark:text-blue-400 dark:ring-blue-500/30"
-                        : "bg-amber-50 text-amber-700 ring-amber-200 dark:bg-amber-500/10 dark:text-amber-400 dark:ring-amber-500/30"
-                    )}
-                  >
-                    {regime.confidenceLevel} Confidence ({regime.confidenceScore}%)
-                  </span>
-
-                  <span className="text-zinc-300 dark:text-zinc-600 hidden sm:inline">•</span>
-                  <span className="text-xs text-zinc-500 dark:text-zinc-400 hidden sm:inline">
-                    Growth: <strong className="text-zinc-800 dark:text-zinc-200">{regime.growthState}</strong> • Inflation:{" "}
-                    <strong className="text-zinc-800 dark:text-zinc-200">{regime.inflationState}</strong>
-                  </span>
-                </div>
-
-                <div className="flex items-baseline gap-3">
-                  <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-zinc-950 dark:text-white">
-                    {regime.title}
-                  </h1>
-                </div>
-
-                {/* Market-Direction Assessment */}
-                <p className="text-sm sm:text-base text-zinc-700 dark:text-zinc-300 font-medium leading-relaxed max-w-4xl pt-1">
-                  💡 {regime.marketAssessment}
-                </p>
-
-                {/* Next Upcoming Catalyst Pill */}
-                {nextMajorEvent && (() => {
-                  const dt = formatCalendarEventDateTime(
-                    nextMajorEvent.releaseDate,
-                    nextMajorEvent.releaseTime,
-                    "UTC+7"
-                  );
+            ) : (
+              <p className="text-sm text-zinc-600 dark:text-zinc-400">Pin an indicator to follow it here.</p>
+            )}
+            <details className="text-sm">
+              <summary className="flex w-fit cursor-pointer items-center gap-1.5 rounded py-2 text-[13px] font-medium text-blue-700 dark:text-blue-400">
+                Suggested indicators <ChevronDown size={16} className="chevron" />
+              </summary>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {suggestions.filter(id => metrics[id]).map(id => {
+                  const pinned = pins.includes(id);
+                  const Icon = pinned ? Pin : Plus;
                   return (
-                    <div className="pt-2 flex flex-wrap items-center gap-2 text-xs">
-                      <span className="inline-flex items-center gap-1.5 text-amber-800 bg-amber-50 border border-amber-200 dark:text-amber-400 dark:bg-amber-500/10 dark:border-amber-500/20 px-2.5 py-1 rounded-lg font-medium">
-                        <Calendar className="h-3.5 w-3.5" />
-                        Next Catalyst: <strong className="font-semibold text-zinc-900 dark:text-white">{nextMajorEvent.title}</strong>
-                        <span className="text-zinc-600 dark:text-zinc-400 font-mono">• {dt.specificDate} at {dt.timeString}</span>
-                        <span className="font-mono text-zinc-700 dark:text-zinc-300">({nextMajorEvent.consensus} exp)</span>
-                      </span>
-                      <Link
-                        href="/calendar"
-                        className="text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white flex items-center gap-0.5 text-[11px] underline underline-offset-2"
-                      >
-                        <span>Scenario Trees</span>
-                        <ChevronRight className="h-3 w-3" />
-                      </Link>
-                    </div>
+                    <button key={id} type="button" aria-pressed={pinned}
+                      aria-label={`Pin ${metrics[id].name} to watchlist`}
+                      onClick={event => togglePin(id, event.currentTarget)}
+                      className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-zinc-300 px-3 aria-pressed:border-blue-500 aria-pressed:text-blue-700 dark:border-zinc-700 dark:aria-pressed:text-blue-400">
+                      <Icon size={16} /> {metrics[id].name}
+                    </button>
                   );
-                })()}
+                })}
               </div>
-
-              {/* Quick links & regime deep-dive button */}
-              <div className="flex flex-col sm:flex-row lg:flex-col gap-2 shrink-0">
-                <Link
-                  href="/regime"
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-semibold text-white shadow-xs hover:bg-blue-500 active:scale-[0.98] transition-all"
-                >
-                  <span>Explore Regime Details</span>
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
-
-                <Link
-                  href="/brief"
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-zinc-300 bg-white px-4 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-100 hover:text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900/80 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-white active:scale-[0.98] transition-all shadow-xs"
-                >
-                  <span>Weekly Macro Brief</span>
-                </Link>
-              </div>
-            </div>
-          )}
-        </section>
-
-        {/* ============================================================== */}
-        {/* ASSET-CENTRIC PERSPECTIVE SELECTOR (TRADER LENSES) */}
-        {/* ============================================================== */}
-        <section className="space-y-4">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 rounded-xl border border-zinc-200 bg-white p-3.5 shadow-xs dark:border-zinc-800 dark:bg-zinc-950/80 backdrop-blur-md">
-            {/* Primary Lens Selector */}
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0">
-              <span className="text-xs font-mono text-zinc-500 uppercase tracking-wider mr-1 hidden sm:inline">
-                Macro Lens:
-              </span>
-
-              <button
-                onClick={() => setTraderLens("all")}
-                className={cn(
-                  "rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all active:scale-[0.98] whitespace-nowrap",
-                  traderLens === "all"
-                    ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-black shadow-xs"
-                    : "text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:text-zinc-200 dark:hover:bg-zinc-900"
-                )}
-              >
-                🌐 All Macro (5 Pillars)
-              </button>
-
-              <button
-                onClick={() => setTraderLens("commodities")}
-                className={cn(
-                  "rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all active:scale-[0.98] whitespace-nowrap flex items-center gap-1.5",
-                  traderLens === "commodities"
-                    ? "bg-amber-500 text-black font-bold shadow-xs"
-                    : "text-amber-700 hover:text-amber-800 hover:bg-amber-50 dark:text-amber-400/90 dark:hover:text-amber-300 dark:hover:bg-amber-950/30"
-                )}
-              >
-                <Coins className="h-3.5 w-3.5" />
-                <span>Commodities & Real Assets (Metals)</span>
-              </button>
-
-              <button
-                onClick={() => setTraderLens("equities")}
-                className={cn(
-                  "rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all active:scale-[0.98] whitespace-nowrap flex items-center gap-1.5",
-                  traderLens === "equities"
-                    ? "bg-blue-600 text-white font-bold shadow-xs"
-                    : "text-blue-700 hover:text-blue-800 hover:bg-blue-50 dark:text-blue-400 dark:hover:text-blue-300 dark:hover:bg-blue-950/30"
-                )}
-              >
-                <TrendingUp className="h-3.5 w-3.5" />
-                <span>Equities & Risk Assets (Stocks)</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Dedicated Barometer when an asset lens is selected */}
-          {traderLens !== "all" && (
-            <TraderBarometer
-              lens={traderLens}
-              commoditiesBarometer={commoditiesBarometer}
-              equitiesBarometer={equitiesBarometer}
-              onSelectSeries={(id) => setSelectedSeriesId(id)}
-              selectedSeriesId={selectedSeriesId}
-            />
-          )}
-        </section>
-
-        {/* ============================================================== */}
-        {/* INTERACTIVE HISTORICAL CHART PREVIEW */}
-        {/* ============================================================== */}
-        <section className="space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Activity className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-              <h2 className="text-sm font-semibold tracking-wide uppercase text-zinc-600 dark:text-zinc-400">
-                Active Indicator Historical Deep-Dive
-              </h2>
-            </div>
-            <span className="text-xs text-zinc-500 dark:text-zinc-400 hidden sm:inline">
-              Select any metric card or barometer driver to switch chart
-            </span>
-          </div>
-
-          <TimeSeriesChart
-            data={selectedMetric?.history || []}
-            config={selectedMetric?.config}
-            isLoading={isLoading}
-            height={320}
-          />
-        </section>
-
-        {/* ============================================================== */}
-        {/* PINNED TRADER WATCHLIST (QUICK GLANCE) */}
-        {/* ============================================================== */}
-        {isClient && pinnedSeries.length > 0 && (
-          <section className="space-y-3 rounded-2xl border border-zinc-200 bg-white p-4 sm:p-5 shadow-xs dark:border-zinc-800/80 dark:bg-zinc-950/70">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Pin className="h-4 w-4 text-amber-500 fill-amber-500 rotate-45" />
-                <h2 className="text-sm font-bold tracking-wide uppercase text-zinc-900 dark:text-zinc-200">
-                  Trader Pinned Watchlist
-                </h2>
-                <span className="rounded-full bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-400 px-2 py-0.5 text-[10px] font-mono">
-                  {pinnedSeries.length} Pinned
-                </span>
-              </div>
-              <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                Click any card to chart • Click pin icon to toggle
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {pinnedSeries.map((id) => {
-                const metric = metricsMap[id];
-                if (!metric) return null;
-                return (
-                  <MetricCard
-                    key={id}
-                    summary={metric}
-                    isSelected={metric.seriesId === selectedSeriesId}
-                    isPinned={true}
-                    onTogglePin={() => togglePin(metric.seriesId)}
-                    onClick={() => setSelectedSeriesId(metric.seriesId)}
-                  />
-                );
-              })}
-            </div>
+            </details>
           </section>
         )}
 
-        {/* ============================================================== */}
-        {/* MAIN METRIC PANELS OR FILTERED ASSET VIEW */}
-        {/* ============================================================== */}
-        {traderLens === "all" ? (
-          // Default: 5 Core Panels
-          <div className="space-y-10">
-            {panelOrder.map((catKey, panelIndex) => {
-              const panel = dashboard?.panels[catKey];
-
-              // In the policy panel, include the 10Y Real Yield at the top
-              const metricsToDisplay =
-                catKey === "policy" && realYieldMetric
-                  ? [realYieldMetric, ...(panel?.metrics.filter((m) => m.seriesId !== "REAL_YIELD_10Y") || [])]
-                  : panel?.metrics || [];
-
-              return (
-                <section key={catKey} className="space-y-4">
-                  {/* Panel Header */}
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-zinc-200 dark:border-zinc-800">
-                    <div>
-                      <div className="flex items-center gap-2.5">
-                        <span className="text-xs font-mono font-bold text-zinc-500 dark:text-zinc-400">
-                          PANEL 0{panelIndex + 1}
-                        </span>
-                        <h2 className="text-lg font-bold text-zinc-950 dark:text-white tracking-tight">
-                          {panel?.title || catKey.toUpperCase()}
-                        </h2>
+        {hasData && (
+          <section className="space-y-3" aria-label="Indicators">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-xl font-semibold tracking-tight">Indicators</h2>
+              <label className="panel relative flex items-center text-[13px] font-medium">
+                <SlidersHorizontal className="pointer-events-none absolute left-3" size={15} />
+                <select aria-label="Asset lens" value={lens} onChange={event => setLens(event.target.value as TraderLens)}
+                  className="cursor-pointer appearance-none rounded-xl bg-white py-2 pr-9 pl-9 dark:bg-zinc-950">
+                  <option value="all">All categories</option>
+                  <option value="commodities">Commodities</option>
+                  <option value="equities">Equities</option>
+                </select>
+                <ChevronDown className="pointer-events-none absolute right-3" size={15} />
+              </label>
+            </div>
+            {lens === "all" ? (
+              <div className="grid grid-cols-1 gap-3">
+                {categories.map(key => {
+                  const panel = report?.panels[key];
+                  const ids = panel?.metrics.map(metric => metric.seriesId) ?? [];
+                  if (key === "policy" && metrics.REAL_YIELD_10Y && !ids.includes("REAL_YIELD_10Y")) ids.unshift("REAL_YIELD_10Y");
+                  return (
+                    <details key={key} className="panel overflow-clip">
+                      <CategorySummary category={key} panel={panel} />
+                      <div className="space-y-3 bg-background p-4">
+                        <p className="text-sm">{ids.length ? panel?.statusSummary : "No observations in this category."}</p>
+                        <div className={grid}>{ids.map(renderCard)}</div>
                       </div>
-                      <p className="mt-0.5 text-xs font-medium text-blue-600 dark:text-blue-400">
-                        Q: {panel?.question}
-                      </p>
-                    </div>
-
-                    {panel && (
-                      <div className="flex items-center gap-3">
-                        <span className="text-xs text-zinc-500 dark:text-zinc-400 hidden md:block max-w-md text-right">
-                          {panel.statusSummary}
-                        </span>
-                        <span
-                          className={cn(
-                            "rounded-full px-2.5 py-0.5 text-[11px] font-semibold border shrink-0",
-                            panel.overallStatus === "improving"
-                              ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/20"
-                              : panel.overallStatus === "deteriorating"
-                              ? "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-500/10 dark:text-rose-400 dark:border-rose-500/20"
-                              : "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-500/10 dark:text-amber-400 dark:border-amber-500/20"
-                          )}
-                        >
-                          {panel.overallStatus.toUpperCase()}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Metric Cards Grid */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                    {isLoading || !panel
-                      ? Array.from({ length: 4 }).map((_, idx) => (
-                          <MetricCard key={idx} isLoading={true} />
-                        ))
-                      : metricsToDisplay.map((metric) => (
-                          <MetricCard
-                            key={metric.seriesId}
-                            summary={metric}
-                            isSelected={metric.seriesId === selectedSeriesId}
-                            isPinned={pinnedSeries.includes(metric.seriesId)}
-                            onTogglePin={() => togglePin(metric.seriesId)}
-                            onClick={() => setSelectedSeriesId(metric.seriesId)}
-                          />
-                        ))}
-                  </div>
-                </section>
-              );
-            })}
-          </div>
-        ) : (
-          // Asset-Focused Filtered View
-          <section className="space-y-4">
-            <div className="flex items-center justify-between pb-2 border-b border-zinc-200 dark:border-zinc-800">
-              <div>
-                <h2 className="text-lg font-bold text-zinc-950 dark:text-white tracking-tight">
-                  {traderLens === "commodities"
-                    ? "Commodities & Real Assets Tracked Indicators"
-                    : "Equities & Risk Premia Tracked Indicators"}
-                </h2>
-                <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                  Showing {filteredSeriesIds.length} macro series prioritized for{" "}
-                  {traderLens === "commodities" ? "Precious Metals & Real Assets" : "Stocks & Risk Assets"}.
-                </p>
+                    </details>
+                  );
+                })}
               </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {filteredSeriesIds.map((id) => {
-                const metric = metricsMap[id];
-                if (!metric) return null;
-                return (
-                  <MetricCard
-                    key={id}
-                    summary={metric}
-                    isSelected={metric.seriesId === selectedSeriesId}
-                    isPinned={pinnedSeries.includes(metric.seriesId)}
-                    onTogglePin={() => togglePin(metric.seriesId)}
-                    onClick={() => setSelectedSeriesId(metric.seriesId)}
-                  />
-                );
-              })}
-            </div>
+            ) : (
+              <>
+                <TraderBarometer lens={lens}
+                  commoditiesBarometer={calculateCommoditiesBarometer(metrics)}
+                  equitiesBarometer={calculateEquitiesBarometer(metrics)}
+                  selectedSeriesId={selectedId ?? ""} onSelectSeries={setSelectedId} />
+                <div className={grid}>{getSeriesForLens(lens, Object.keys(metrics)).map(renderCard)}</div>
+              </>
+            )}
           </section>
         )}
-
-        {/* Disclaimer constraint */}
-        <div className="rounded-xl border border-zinc-200 bg-white p-4 text-xs text-zinc-600 dark:border-zinc-800/80 dark:bg-zinc-950/60 dark:text-zinc-400 leading-relaxed shadow-xs">
-          <p>
-            <strong className="text-zinc-900 dark:text-zinc-300">Analytical Disclaimer:</strong> US Macro Radar is an informational macroeconomic tracking and decision-support cockpit. It does not provide personalized investment advice or guaranteed market predictions. All scenarios represent probabilistic macroeconomic frameworks derived from official Federal Reserve and Bureau of Labor Statistics historical series.
-          </p>
-        </div>
+        <p className="text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
+          US Macro Radar provides economic research for informational purposes. Scenarios are illustrative and do not constitute personal investment advice.
+        </p>
+        {selected && <MetricHistory key={selected.seriesId} metric={selected} onClose={() => setSelectedId(null)} />}
+        {selectedId && !selected && (
+          <ModalDialog aria-label="History unavailable" onDismiss={() => setSelectedId(null)}
+            className="m-auto rounded-xl bg-white p-5 text-sm text-zinc-900 backdrop:bg-black/50 dark:bg-zinc-950 dark:text-white">
+            History unavailable for {selectedId}.
+            <button className="ml-2 underline" onClick={() => setSelectedId(null)}>Dismiss</button>
+          </ModalDialog>
+        )}
       </main>
     </div>
   );

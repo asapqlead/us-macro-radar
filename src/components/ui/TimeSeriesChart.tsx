@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState, useEffect } from "react";
+import React, { useMemo, useState } from "react";
 import {
   ResponsiveContainer,
   AreaChart,
@@ -23,9 +23,12 @@ interface TimeSeriesChartProps {
   isLoading?: boolean;
   className?: string;
   height?: number;
+  showTitle?: boolean;
+  range?: TimeRange;
+  onRangeChange?: (range: TimeRange) => void;
 }
 
-type TimeRange = "1Y" | "3Y" | "5Y" | "MAX";
+export type TimeRange = "1Y" | "3Y" | "5Y" | "MAX";
 
 export function TimeSeriesChart({
   data,
@@ -33,28 +36,28 @@ export function TimeSeriesChart({
   isLoading = false,
   className,
   height = 360,
+  showTitle = true,
+  range,
+  onRangeChange,
 }: TimeSeriesChartProps) {
-  const [isMounted, setIsMounted] = useState(false);
-  const [selectedRange, setSelectedRange] = useState<TimeRange>("5Y");
+  const [localRange, setLocalRange] = useState<TimeRange>("5Y");
+  const selectedRange = range ?? localRange;
+  const setSelectedRange = onRangeChange ?? setLocalRange;
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme === "dark";
-
-  useEffect(() => {
-    setIsMounted(true);
-  }, []);
 
   // Filter observations based on selected time range
   const filteredData = useMemo(() => {
     if (!data || data.length === 0) return [];
     if (selectedRange === "MAX") return data;
 
-    const years = selectedRange === "1Y" ? 1 : selectedRange === "3Y" ? 3 : 5;
-    const cutoff = new Date();
-    cutoff.setFullYear(cutoff.getFullYear() - years);
-    const cutoffStr = cutoff.toISOString().split("T")[0];
-
-    const sliced = data.filter((pt) => pt.date >= cutoffStr);
-    return sliced.length > 0 ? sliced : data.slice(-Math.min(data.length, years * 12));
+    const years = Number.parseInt(selectedRange, 10);
+    const today = new Date();
+    const cutoff = new Date(today);
+    cutoff.setUTCFullYear(today.getUTCFullYear() - years);
+    const start = cutoff.toISOString().slice(0, 10);
+    const end = today.toISOString().slice(0, 10);
+    return data.filter(point => point.date >= start && point.date <= end);
   }, [data, selectedRange]);
 
   // Determine chart bounds and gradient color
@@ -79,10 +82,18 @@ export function TimeSeriesChart({
     };
   }, [filteredData, config]);
 
-  const strokeColor = isSpreadInverted ? "#f43f5e" : "#3b82f6";
+  const first = filteredData[0];
+  const last = filteredData.at(-1);
+  const units = config?.units;
+  const describeValue = (value: number) => {
+    const number = formatMetricValue(value, units, config?.precision ?? 2);
+    return units && units !== "%" ? `${number} ${units}` : number;
+  };
+
+  const strokeColor = isSpreadInverted ? "var(--negative)" : "var(--accent)";
   const gradientId = `colorFill-${config?.id || "series"}`;
 
-  if (!isMounted || isLoading) {
+  if (isLoading) {
     return (
       <div
         className={cn(
@@ -108,7 +119,7 @@ export function TimeSeriesChart({
     >
       {/* Header with Title and Range Picker */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pb-4 border-b border-zinc-200/80 dark:border-zinc-800/80">
-        <div>
+        {showTitle && <div>
           <div className="flex items-center gap-2">
             <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
               {config?.name || "Historical Macroeconomic Series"}
@@ -122,13 +133,14 @@ export function TimeSeriesChart({
           <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
             {config?.description || "Historical data powered by FRED"}
           </p>
-        </div>
+        </div>}
 
         {/* Range Buttons */}
         <div className="flex items-center gap-1 rounded-lg bg-zinc-100 p-1 border border-zinc-200 dark:bg-zinc-900/90 dark:border-zinc-800">
           {(["1Y", "3Y", "5Y", "MAX"] as TimeRange[]).map((range) => (
             <button
               key={range}
+              aria-pressed={selectedRange === range}
               onClick={() => setSelectedRange(range)}
               className={cn(
                 "rounded px-2.5 py-1 text-xs font-medium transition-colors",
@@ -143,15 +155,33 @@ export function TimeSeriesChart({
         </div>
       </div>
 
+      <div role="status" className="mt-3 text-sm leading-relaxed text-zinc-700 dark:text-zinc-300">
+        {first && last && (
+          <p>
+            <strong>{first.date}{first !== last && ` – ${last.date}`}</strong>
+            {first === last
+              ? ` · One observation at ${describeValue(first.value)}`
+              : ` · ${filteredData.length.toLocaleString("en-US")} observations, from ${describeValue(first.value)} to ${describeValue(last.value)}`}
+          </p>
+        )}
+      </div>
+
       {/* Recharts Area Container */}
       <div className="mt-6 w-full" style={{ height }}>
         {filteredData.length === 0 ? (
-          <div className="flex h-full items-center justify-center text-sm text-zinc-400 dark:text-zinc-500">
-            No historical data available for the selected range.
+          <div className="flex h-full flex-col items-center justify-center gap-3 text-center text-sm">
+            <p role="status">{data.length ? `No observations in the last ${selectedRange === "1Y" ? "year" : selectedRange === "3Y" ? "3 years" : "5 years"}.` : "No history available."}</p>
+            {data.length > 0 && (
+              <button type="button" onClick={() => setSelectedRange("MAX")}
+                className="rounded-lg bg-blue-600 px-4 py-2 font-medium text-white">
+                Show all history
+              </button>
+            )}
           </div>
         ) : (
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart
+              aria-label={`${config?.name || "Indicator"} history, ${selectedRange}`}
               data={filteredData}
               margin={{ top: 10, right: 10, left: -15, bottom: 0 }}
             >
@@ -173,23 +203,23 @@ export function TimeSeriesChart({
               <CartesianGrid
                 strokeDasharray="3 3"
                 vertical={false}
-                stroke={isDark ? "#27272a" : "#e4e4e7"}
+                stroke={"var(--line)"}
               />
 
               <XAxis
                 dataKey="date"
                 tickFormatter={(val) => formatDate(val)}
-                stroke={isDark ? "#71717a" : "#a1a1aa"}
-                tick={{ fill: isDark ? "#71717a" : "#71717a", fontSize: 11 }}
+                stroke={"var(--muted)"}
+                tick={{ fill: "var(--muted)", fontSize: 11 }}
                 tickLine={false}
-                axisLine={{ stroke: isDark ? "#3f3f46" : "#e4e4e7" }}
+                axisLine={{ stroke: "var(--line)" }}
                 minTickGap={40}
               />
 
               <YAxis
                 domain={[minVal, maxVal]}
-                stroke={isDark ? "#71717a" : "#a1a1aa"}
-                tick={{ fill: isDark ? "#71717a" : "#71717a", fontSize: 11 }}
+                stroke={"var(--muted)"}
+                tick={{ fill: "var(--muted)", fontSize: 11 }}
                 tickLine={false}
                 axisLine={false}
                 tickFormatter={(val) =>
@@ -204,7 +234,7 @@ export function TimeSeriesChart({
                   strokeDasharray="4 4"
                   strokeWidth={1.5}
                   label={{
-                    value: `Target: ${config.benchmark}${config.units || ""}`,
+                    value: `Target: ${config.benchmark}${config.units === "%" ? "%" : ""}`,
                     fill: "#f43f5e",
                     fontSize: 10,
                     position: "insideTopRight",
@@ -239,6 +269,7 @@ export function TimeSeriesChart({
               />
 
               <Area
+                isAnimationActive={false}
                 type="monotone"
                 dataKey="value"
                 stroke={strokeColor}
@@ -248,7 +279,7 @@ export function TimeSeriesChart({
                 activeDot={{
                   r: 5,
                   fill: strokeColor,
-                  stroke: isDark ? "#ffffff" : "#ffffff",
+                  stroke: "var(--surface)",
                   strokeWidth: 2,
                 }}
               />
@@ -262,12 +293,7 @@ export function TimeSeriesChart({
         <span>
           Source: <strong className="text-zinc-800 dark:text-zinc-300">{config?.source || "FRED"}</strong>
         </span>
-        <span>
-          Showing {filteredData.length} observations • Updated:{" "}
-          {filteredData.length > 0
-            ? formatDate(filteredData[filteredData.length - 1].date)
-            : "N/A"}
-        </span>
+
       </div>
     </div>
   );

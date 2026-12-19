@@ -1,3 +1,4 @@
+import { releaseTimestamp } from "./macro/release-schedule";
 import { type ClassValue, clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
 
@@ -95,24 +96,7 @@ export function formatCalendarEventDateTime(
   }
 
   try {
-    const [year, month, day] = releaseDate.split("-").map(Number);
-    const timeParts = (releaseTime || "08:30:00").split(":").map(Number);
-    const hour = timeParts[0] || 0;
-    const min = timeParts[1] || 0;
-
-    // US releases are in Eastern Time (America/New_York)
-    // Find exact UTC timestamp accounting for US Daylight Saving Time (EST vs EDT):
-    const utcGuess = new Date(Date.UTC(year, month - 1, day, hour + 5, min));
-    const nyHour = Number(
-      new Intl.DateTimeFormat("en-US", {
-        timeZone: "America/New_York",
-        hour: "numeric",
-        hourCycle: "h23",
-      }).format(utcGuess)
-    );
-    const offsetHours = 5 + (hour - nyHour);
-    const exactUtcMs = Date.UTC(year, month - 1, day, hour + offsetHours, min);
-    const dateObj = new Date(exactUtcMs);
+    const dateObj = new Date(releaseTimestamp(releaseDate, releaseTime));
 
     const targetTz = timezone === "UTC+7" ? "Asia/Bangkok" : "America/New_York";
     const specificDate = dateObj.toLocaleDateString("en-US", {

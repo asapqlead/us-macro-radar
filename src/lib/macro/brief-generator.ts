@@ -1,12 +1,14 @@
 import { CalendarEvent, MacroRegimeType, WeeklyBrief } from "@/types/macro";
-import { format, startOfWeek } from "date-fns";
+import { format } from "date-fns";
+
+import { releaseWeekStart } from "./release-schedule";
 
 export function generateWeeklyBrief(
   regime: { type: MacroRegimeType; title: string; assessment: string },
-  upcomingEvents: CalendarEvent[]
+  upcomingEvents: CalendarEvent[],
+  today = new Date()
 ): WeeklyBrief {
-  const today = new Date();
-  const weekStart = startOfWeek(today, { weekStartsOn: 1 });
+  const weekStart = releaseWeekStart(today);
   const weekStr = `Week of ${format(weekStart, "MMMM d, yyyy")}`;
 
   const topReleases = upcomingEvents
@@ -103,6 +105,6 @@ export function generateWeeklyBrief(
     ],
     conclusion:
       "The U.S. macroeconomic backdrop remains squarely in an expansionary, disinflationary corridor. While high equity valuations leave limited margin for severe earnings misses, loose financial conditions and a benign layoff rate suggest market dips remain dip-buying opportunities rather than the beginning of a cyclical bear market.",
-    lastUpdated: new Date().toISOString(),
+    lastUpdated: today.toISOString(),
   };
 }

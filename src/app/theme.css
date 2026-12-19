@@ -1,0 +1,35 @@
+@import "tailwindcss";
+@import "./globals.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-zinc-50: #f7f9f8;
+  --color-zinc-100: #eff3f2;
+  --color-zinc-200: #e1e8e6;
+  --color-zinc-300: #c7d1cf;
+  --color-zinc-400: #a1abaa;
+  --color-zinc-500: #717e7c;
+  --color-zinc-600: #515d5c;
+  --color-zinc-700: #3b4544;
+  --color-zinc-800: #252a2b;
+  --color-zinc-900: #1c2122;
+  --color-zinc-950: #141718;
+  --color-blue-50: #f0fdf9;
+  --color-blue-100: #d6fbf1;
+  --color-blue-200: #bcf7e9;
+  --color-blue-300: #a5f2de;
+  --color-blue-400: #9aefda;
+  --color-blue-500: #36bfa1;
+  --color-blue-600: #087865;
+  --color-blue-700: #066659;
+  --color-blue-800: #0a584c;
+  --color-blue-900: #17463d;
+  --color-blue-950: #102e2a;
+  --font-weight-medium: 480;
+  --font-weight-semibold: 560;
+  --font-weight-bold: 640;
+  --radius-xl: 1rem;
+  --radius-2xl: 1.25rem;
+  --ease-out: cubic-bezier(.23, 1, .32, 1);
+}

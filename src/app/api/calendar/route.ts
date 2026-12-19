@@ -5,11 +5,12 @@ import { ApiResponse, CalendarResponse } from "@/types/macro";
 
 export async function GET() {
   try {
-    const events = generateCalendarEvents();
+    const now = new Date();
+    const events = generateCalendarEvents(now);
 
     const responseData: CalendarResponse = {
       events,
-      lastUpdated: new Date().toISOString(),
+      lastUpdated: now.toISOString(),
     };
 
     const validation = calendarResponseSchema.safeParse(responseData);
@@ -23,6 +24,7 @@ export async function GET() {
         data: responseData,
         metadata: {
           timestamp: responseData.lastUpdated,
+          isMock: true,
           count: events.length,
         },
       },
